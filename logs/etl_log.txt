@@ -1,0 +1,5 @@
+2026-02-06 00:32:24 : Pipeline started
+2026-02-06 00:32:27 : Extraction complete
+2026-02-06 00:32:27 : Transformation & validation complete
+2026-02-06 00:32:27 : Data loaded into DB
+2026-02-06 00:32:27 : Pipeline finished successfully

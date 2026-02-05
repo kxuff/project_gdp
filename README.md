@@ -2,32 +2,42 @@
 
 ## Mô tả dự án
 
-Dự án ETL (Extract, Transform, Load) này thu thập dữ liệu GDP của các quốc gia từ Wikipedia, xử lý và lưu trữ vào cơ sở dữ liệu SQLite. Dự án thực hiện việc web scraping, chuyển đổi dữ liệu và lưu trữ kết quả dưới dạng CSV và database.
+Dự án ETL (Extract, Transform, Load) này thu thập dữ liệu GDP của các quốc gia từ Wikipedia (snapshot archive), xử lý và lưu trữ vào cơ sở dữ liệu SQLite. Pipeline cũng ghi log từng bước và lưu dữ liệu trung gian ra CSV.
 
 ## Tính năng chính
 
-- **Extract (Trích xuất)**: Thu thập dữ liệu GDP của các quốc gia từ Wikipedia sử dụng BeautifulSoup
-- **Transform (Chuyển đổi)**: Chuyển đổi GDP từ triệu USD sang tỷ USD
-- **Load (Tải)**: Lưu dữ liệu vào file CSV và cơ sở dữ liệu SQLite
-- **Logging**: Ghi log chi tiết cho từng bước trong quy trình ETL
-- **Query**: Truy vấn dữ liệu các quốc gia có GDP >= 100 tỷ USD
+- **Extract (Trích xuất)**: Web scraping bảng GDP từ Wikipedia bằng BeautifulSoup
+- **Transform (Chuyển đổi)**: Chuyển GDP từ triệu USD sang tỷ USD và làm tròn 2 chữ số
+- **Validate (Xác thực)**: Kiểm tra null, giá trị dương, và trùng quốc gia
+- **Load (Tải)**: Lưu dữ liệu vào CSV và SQLite
+- **Logging**: Ghi log theo timestamp cho toàn bộ pipeline
 
 ## Cấu trúc dự án
 
 ```
 project_gdp/
-│
-├── etl_gdp.py              # File chính chứa mã nguồn ETL
-├── Countries_by_GDP.csv    # File CSV output chứa dữ liệu đã xử lý
-├── World_Economies.db      # Cơ sở dữ liệu SQLite
-├── etl_project_log.txt     # File log ghi lại quá trình thực thi
-└── README.md               # File tài liệu này
+├── config.py
+├── extract.py
+├── transform.py
+├── validate.py
+├── load.py
+├── utils.py
+├── main.py
+├── README.md
+├── requiremets.txt
+├── data/
+│   ├── raw/
+│   │   └── gdp_raw.csv
+│   └── processed/
+│       └── gdp_cleaned.csv
+└── logs/
+	└── etl_log.txt
 ```
 
 ## Công nghệ sử dụng
 
 - **Python 3.x**
-- **pandas**: Xử lý và phân tích dữ liệu
+- **pandas**: Xử lý dữ liệu
 - **requests**: Gửi HTTP requests
 - **BeautifulSoup4**: Web scraping
 - **numpy**: Tính toán số học
@@ -39,73 +49,69 @@ project_gdp/
 
 - Python 3.7 trở lên
 
-### Cài đặt các thư viện cần thiết
+### Cài đặt thư viện
+
+Nếu dùng file requirements (lưu ý tên file là `requiremets.txt`):
+
+```bash
+pip install -r requiremets.txt
+```
+
+Hoặc cài thủ công:
 
 ```bash
 pip install pandas requests beautifulsoup4 numpy
 ```
 
-Hoặc sử dụng file requirements.txt (nếu có):
-
-```bash
-pip install -r requirements.txt
-```
-
 ## Sử dụng
 
-### Chạy chương trình
+### Chạy pipeline
 
 ```bash
-python etl_gdp.py
+python main.py
 ```
 
 ### Output
 
-Sau khi chạy, chương trình sẽ tạo ra:
+Sau khi chạy, chương trình sẽ tạo/cập nhật:
 
-1. **Countries_by_GDP.csv**: File CSV chứa dữ liệu GDP của các quốc gia
-2. **World_Economies.db**: Database SQLite với bảng `Countries_by_GDP`
-3. **etl_project_log.txt**: File log ghi lại các bước thực thi
+1. `data/raw/gdp_raw.csv`: Dữ liệu thô từ Wikipedia
+2. `data/processed/gdp_cleaned.csv`: Dữ liệu đã xử lý
+3. `World_Economies.db`: Database SQLite với bảng `Countries_by_GDP`
+4. `logs/etl_log.txt`: Log quá trình ETL
 
 ## Chi tiết quy trình ETL
 
-### 1. Extract (Trích xuất)
+### 1. Extract
 
-- Truy cập URL Wikipedia Archive về danh sách GDP các quốc gia
-- Parse HTML sử dụng BeautifulSoup
-- Trích xuất tên quốc gia và GDP (triệu USD)
+- Truy cập URL archive của Wikipedia
+- Parse HTML và lấy bảng GDP (triệu USD)
+- Chuẩn hóa về 2 cột: `Country`, `GDP_USD_millions`
 
-### 2. Transform (Chuyển đổi)
+### 2. Transform
 
 - Loại bỏ dấu phẩy trong số liệu GDP
-- Chuyển đổi từ triệu USD sang tỷ USD
+- Chuyển từ triệu USD sang tỷ USD
 - Làm tròn đến 2 chữ số thập phân
-- Đổi tên cột từ `GDP_USD_millions` sang `GDP_USD_billions`
+- Đổi tên cột thành `GDP_USD_billions`
 
-### 3. Load (Tải)
+### 3. Validate
 
-- Lưu DataFrame vào file CSV
-- Tạo kết nối SQLite
-- Lưu dữ liệu vào bảng `Countries_by_GDP`
-- Thực thi query mẫu: Lọc các quốc gia có GDP >= 100 tỷ USD
+- Không có giá trị null
+- GDP phải dương
+- Quốc gia không trùng lặp
 
-### 4. Logging
+### 4. Load
 
-Mỗi bước trong quy trình được ghi log với timestamp theo định dạng: `YYYY-Mon-DD-HH:MM:SS`
+- Lưu CSV ở `data/processed/gdp_cleaned.csv`
+- Ghi vào SQLite (`World_Economies.db`, bảng `Countries_by_GDP`)
 
-## Ví dụ dữ liệu
+### 5. Logging
 
-| Country       | GDP_USD_billions |
-| ------------- | ---------------- |
-| United States | 26854.6          |
-| China         | 19373.59         |
-| Japan         | 4409.74          |
-| Germany       | 4308.85          |
-| India         | 3736.88          |
+- Ghi log theo định dạng `YYYY-MM-DD HH:MM:SS`
+- Lưu tại `logs/etl_log.txt`
 
-## Truy vấn dữ liệu
-
-Để truy vấn dữ liệu từ database, bạn có thể sử dụng SQLite hoặc Python:
+## Truy vấn dữ liệu (ví dụ)
 
 ```python
 import sqlite3
@@ -118,21 +124,6 @@ print(df)
 conn.close()
 ```
 
-## Log file
-
-File `etl_project_log.txt` ghi lại toàn bộ quá trình ETL với các mốc thời gian:
-
-- Khởi tạo quá trình ETL
-- Hoàn thành extraction
-- Hoàn thành transformation
-- Lưu vào CSV
-- Khởi tạo kết nối SQL
-- Load vào database
-- Hoàn thành quá trình
-
 ## Nguồn dữ liệu
 
-Dữ liệu được trích xuất từ:
-
-- **URL**: [Wikipedia Archive - List of countries by GDP (nominal)](https://web.archive.org/web/20230902185326/https://en.wikipedia.org/wiki/List_of_countries_by_GDP_%28nominal%29)
-- **Ngày snapshot**: September 2, 2023
+- URL: https://web.archive.org/web/20230902185326/https://en.wikipedia.org/wiki/List_of_countries_by_GDP_%28nominal%29
